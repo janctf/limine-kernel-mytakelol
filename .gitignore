@@ -1,0 +1,8 @@
+/limine-binary
+/edk2-ovmf-bins
+*.iso
+*.hdd
+*.log
+compile_commands.json
+rust-project.json
+

@@ -1,0 +1,66 @@
+name: "CodeQL Kernel Analysis"
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  schedule:
+    - cron: '30 5 * * 1' # Runs every Monday at 5:30 UTC
+
+jobs:
+  analyze:
+    name: Analyze Kernel Code
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      actions: read
+      contents: read
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - name: Install System Build Tools
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y build-essential xorriso nasm bison flex
+
+    # Run dependency fetching and any Limine builds BEFORE CodeQL init
+    # so CodeQL does not trace external bootloader compilation
+    - name: Fetch Kernel Dependencies
+      run: |
+        chmod +x ./kernel/get-deps
+        ./kernel/get-deps
+
+    - name: Initialize CodeQL
+      uses: github/codeql-action/init@v4
+      with:
+        languages: c-cpp
+        build-mode: manual
+        config: |
+          queries:
+            - uses: security-extended
+            - uses: security-and-quality
+          query-filters:
+            - exclude:
+                problems.filename:
+                  - "**/limine/**"
+                  - "**/limine.h"
+                  - "**/deps/**"
+
+    - name: Build Kernel via GNU Make
+      run: |
+        make clean
+        make ARCH=x86_64 all
+
+    - name: Perform CodeQL Analysis
+      uses: github/codeql-action/analyze@v4
+      with:
+        category: "/language:c-cpp"
+
+
+  
+#Thank you again, for rewriting this
